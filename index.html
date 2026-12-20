@@ -394,6 +394,25 @@
   .after a:hover { color: var(--yellow); }
 
   @media (prefers-reduced-motion: reduce) { .box { transition: none; } }
+
+  /* ── Phones: flat list, no 3D room ── */
+  .m { display: none; }
+  @media (max-width: 820px) {
+    .crt, .world { display: none !important; }
+    .scene { height: auto; min-height: 0; perspective: none; overflow: visible; padding: 56px 0 28px; }
+    .scene::before { display: none; }
+    .sign { position: static; animation: none; }
+    .sign h1 { font-size: clamp(56px, 20vw, 96px); transform: rotate(-3deg) skewX(-6deg); }
+    .m { display: flex; flex-direction: column; gap: 16px; padding: 8px 20px 0; max-width: 480px; margin: 0 auto; }
+    .m-card { display: block; padding: 18px 18px 16px; border: 2px solid var(--c); border-radius: 14px; background: #0d0a1f; color: var(--paper); text-decoration: none; box-shadow: 0 0 18px color-mix(in srgb, var(--c) 40%, transparent); }
+    .m-card h2 { font-family: "Bungee", sans-serif; font-weight: 400; font-size: 22px; color: var(--c); }
+    .m-card p { margin-top: 8px; font-size: 12px; line-height: 1.5; }
+    .m-card span { display: inline-block; margin-top: 14px; padding: 8px 16px; background: var(--c); color: #0d0a1f; font-weight: 700; font-size: 13px; letter-spacing: .08em; border-radius: 6px; }
+    .m-grab { --c: #4c8dff; }
+    .m-sun { --c: #2bff80; }
+    .m-soon { --c: #4a4458; box-shadow: none; text-align: center; opacity: .8; }
+    .m-soon h2 { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -420,16 +439,33 @@
   </header>
 </section>
 
+<main class="m">
+  <a class="m-card m-grab" href="/grabpack/play/" target="_blank" rel="noopener">
+    <h2>Grabpack</h2>
+    <p>Swing across chasms with two hands and ten metres of cable.</p>
+    <span>Play</span>
+  </a>
+  <a class="m-card m-sun" href="/sunshine/" target="_blank" rel="noopener">
+    <h2>Sunshine Protocol</h2>
+    <p>A rival company is building Sunshine. Get the drive with the plans.</p>
+    <span>Play</span>
+  </a>
+  <div class="m-card m-soon"><h2>Coming soon</h2></div>
+</main>
+
 <div class="after">
   <a href="/grabpack/">How to play Grabpack</a>
   <span>© 2026 Diego Valle</span>
 </div>
 
 <script>
+// Phones get a flat list: the 3D room crashes mobile Safari.
+const FLAT = matchMedia('(max-width: 820px)').matches;
 if (location.search.includes('og')) document.documentElement.classList.add('og');
 if (location.search.includes('nointro')) document.documentElement.classList.add('nointro');
 // Cabinets line both sides of the aisle. Live games stand at the front; the rest are coming soon.
 (() => {
+  if (FLAT) return;
   const CABS = [
     { kind: "grab", href: "/grabpack/play/", title: "Grabpack", blurb: "Swing across chasms with two hands and ten metres of cable.", attract: "grab", side: -1, z: -250 },
     { kind: "sun", href: "/sunshine/", title: "Sunshine Protocol", blurb: "A rival company is building Sunshine. Get the drive with the plans.", attract: "sun", side: 1, z: -250 },
@@ -510,6 +546,7 @@ if (location.search.includes('nointro')) document.documentElement.classList.add(
 
 // The mirror ball: small square mirrors on a sphere, each catching the room's lights as it turns.
 (() => {
+  if (FLAT) return;
   const cv = document.querySelector(".ball3d .mirror");
   const c = cv.getContext("2d");
   const R = 270, C = 280, LAT = 24;
@@ -576,6 +613,7 @@ if (location.search.includes('nointro')) document.documentElement.classList.add(
 
 // Power: each cabinet has a wall outlet and a cord along the floor. Dormant ones are unplugged.
 (() => {
+  if (FLAT) return;
   const floor = document.querySelector(".floor");
   const walls = { "-1": document.querySelector(".wall--l"), "1": document.querySelector(".wall--r") };
   const plate = plugged => `
@@ -615,6 +653,7 @@ if (location.search.includes('nointro')) document.documentElement.classList.add(
 
 // Wall posters: invented films and games, placed down both walls.
 (() => {
+  if (FLAT) return;
   const G = (title, tag, art, bg, hi, lo, w = 200, h = 270, ts = 22) =>
     ({ w, h, html: `<div class="art art--${art}"></div><b style="--ts:${ts}px">${title}</b><small>${tag}</small>`, cls: "gen", vars: `--bg:${bg};--hi:${hi};--lo:${lo}` });
   const SPECIAL = {
