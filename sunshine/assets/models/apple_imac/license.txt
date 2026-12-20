@@ -1,0 +1,11 @@
+Model Information:
+* title:	Apple iMac
+* source:	https://sketchfab.com/3d-models/apple-imac-c3b1bb77bc044ec8ac66394b2e73ed5d
+* author:	abakaradoum (https://sketchfab.com/abakaradoum)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Apple iMac" (https://sketchfab.com/3d-models/apple-imac-c3b1bb77bc044ec8ac66394b2e73ed5d) by abakaradoum (https://sketchfab.com/abakaradoum) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

@@ -1,0 +1,11 @@
+Model Information:
+* title:	Closet
+* source:	https://sketchfab.com/3d-models/closet-2c8d1ef106a2492c8a700759db6f2604
+* author:	Amine (https://sketchfab.com/amine0)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Closet" (https://sketchfab.com/3d-models/closet-2c8d1ef106a2492c8a700759db6f2604) by Amine (https://sketchfab.com/amine0) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

@@ -1,0 +1,8 @@
+Model Information:
+* title:	Executive Chair
+* source:	https://sketchfab.com/3d-models/executive-chair-d43a4900a83849d98dbbe3de84fb5241
+* author:	vfx.raizyel (https://sketchfab.com/vfx.raizyel)
+
+Model License:
+* license type:	SKETCHFAB Standard (https://sketchfab.com/licenses)
+* requirements:	Under basic restrictions, use worldwide, on all types of media, commercially or not, and in all types of derivative works
