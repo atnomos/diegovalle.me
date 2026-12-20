@@ -410,6 +410,8 @@
     .m-card span { display: inline-block; margin-top: 14px; padding: 8px 16px; background: var(--c); color: #0d0a1f; font-weight: 700; font-size: 13px; letter-spacing: .08em; border-radius: 6px; }
     .m-grab { --c: #4c8dff; }
     .m-sun { --c: #2bff80; }
+    .m-lock { opacity: .55; box-shadow: none; }
+    .m-lock span { background: none; border: 1px solid var(--c); color: var(--c); }
     .m-soon { --c: #4a4458; box-shadow: none; text-align: center; opacity: .8; }
     .m-soon h2 { font-size: 16px; }
   }
@@ -440,16 +442,16 @@
 </section>
 
 <main class="m">
-  <a class="m-card m-grab" href="/grabpack/play/" target="_blank" rel="noopener">
+  <div class="m-card m-grab m-lock">
     <h2>Grabpack</h2>
     <p>Swing across chasms with two hands and ten metres of cable.</p>
-    <span>Play</span>
-  </a>
-  <a class="m-card m-sun" href="/sunshine/" target="_blank" rel="noopener">
+    <span>Play on a computer</span>
+  </div>
+  <div class="m-card m-sun m-lock">
     <h2>Sunshine Protocol</h2>
     <p>A rival company is building Sunshine. Get the drive with the plans.</p>
-    <span>Play</span>
-  </a>
+    <span>Play on a computer</span>
+  </div>
   <div class="m-card m-soon"><h2>Coming soon</h2></div>
 </main>
 
