@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Diego's Arcade</title>
 <meta name="description" content="Games by Diego Valle, playable in your browser.">
 <meta property="og:type" content="website">
@@ -402,8 +402,14 @@
     .scene { height: auto; min-height: 0; perspective: none; overflow: visible; padding: 56px 0 28px; }
     .scene::before { display: none; }
     .sign { position: static; animation: none; }
-    .sign h1 { font-size: clamp(56px, 20vw, 96px); transform: rotate(-3deg) skewX(-6deg); }
-    .m { display: flex; flex-direction: column; gap: 16px; padding: 8px 20px 0; max-width: 480px; margin: 0 auto; }
+    .sign h1 { font-size: clamp(44px, 15vw, 90px); transform: translateX(-.12em) rotate(-3deg) skewX(-6deg); }
+    .sign h1 span + span { transform: translateX(.2em) rotate(-2.5deg); }
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+    .scene { height: 100svh; overflow: hidden; }
+    .m, .after { display: none; }
+    .scene { display: grid; place-items: center; min-height: 100svh; padding: 0; }
+    .sign { padding: 0 16px; }
+    .m { display: none; flex-direction: column; gap: 16px; padding: 8px 20px 0; max-width: 480px; margin: 0 auto; }
     .m-card { display: block; padding: 18px 18px 16px; border: 2px solid var(--c); border-radius: 14px; background: #0d0a1f; color: var(--paper); text-decoration: none; box-shadow: 0 0 18px color-mix(in srgb, var(--c) 40%, transparent); }
     .m-card h2 { font-family: "Bungee", sans-serif; font-weight: 400; font-size: 22px; color: var(--c); }
     .m-card p { margin-top: 8px; font-size: 12px; line-height: 1.5; }
