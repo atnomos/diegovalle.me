@@ -131,5 +131,5 @@ export function standing(save) {
 }
 export async function board() {
   const me = myCode(), mine = (myName() || "").toLowerCase(), list = (await rows()).map(e => ({ name: e.name, me: e.code ? e.code === me : e.name.toLowerCase() === mine, save: e.save, ...standing(e.save) }));
-  return list.sort((a, b) => b.tiers - a.tiers || b.extras - a.extras || a.name.localeCompare(b.name));
+  return list.filter(e => e.tiers || e.extras).sort((a, b) => b.tiers - a.tiers || b.extras - a.extras || a.name.localeCompare(b.name));
 }
