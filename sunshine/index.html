@@ -163,7 +163,7 @@ addEventListener("unhandledrejection", e => show("promise: " + (e.reason && (e.r
 <div id="stage"><canvas id="scene3d" aria-label="The tower at night"></canvas><div id="vig"></div></div>
 <div id="side">
   <h1 id="ptitle" data-text="SUNSHINE&#10;PROTOCOL"><span class="ln"><span class="tx">SUNSHINE</span></span><br><span class="ln"><span class="tx">PROTOCOL</span></span></h1>
-  <div id="prompt"><button type="button" id="bInit" class="main">INITIATE</button><button type="button" id="bSet">SETTINGS</button></div>
+  <div id="prompt"><button type="button" id="bInit" class="main">INITIATE</button><button type="button" id="bSet">SETTINGS</button><button type="button" id="bLead">RANKINGS</button></div>
 </div>
 <div id="cut"></div>
 <div id="gate">
@@ -301,15 +301,19 @@ addEventListener("unhandledrejection", e => show("promise: " + (e.reason && (e.r
     // The menu is up the moment loading ends: no waiting for a play button to appear.
     ready = true; sfx("boom", 0.4); document.getElementById("ptitle").classList.add("on"); promptEl.classList.add("on"); corruptTitle();
     // After that, only INITIATE sends him in (Enter and a controller's main button work too).
-    addEventListener("keydown", e => { if (e.repeat || window.__settingsOpen) return; if (e.code === "Enter" && document.activeElement === document.body) go(); });
+    addEventListener("keydown", e => { if (e.repeat || window.__settingsOpen || window.__lbOpen) return; if (e.code === "Enter" && document.activeElement === document.body) go(); });
     document.getElementById("bInit").addEventListener("click", () => go());
     document.getElementById("bSet").addEventListener("click", () => {
       sfx("ui", 0.5); sideEl.classList.add("away");
       import("./settings-ui.js").then(m => m.openSettings(() => sideEl.classList.remove("away")));
     });
-    // Controller: D-pad or left stick up/down picks INITIATE or SETTINGS, Cross (the bottom button) presses it. What is already held when the
+    document.getElementById("bLead").addEventListener("click", () => {
+      sfx("ui", 0.5); sideEl.classList.add("away");
+      import("./leaderboard.js").then(m => m.openLeaderboard(() => sideEl.classList.remove("away")));
+    });
+    // Controller: D-pad or left stick up/down picks INITIATE, SETTINGS or LEADERBOARD, Cross (the bottom button) presses it. What is already held when the
     // menu appears, like the Cross that got past the gate, counts as held, not as a press.
-    const padRead = () => (window.__readPads ? window.__readPads() : null), bI = document.getElementById("bInit"), bS = document.getElementById("bSet"), opts = [bI, bS]; let sel = 0, held = null;
+    const padRead = () => (window.__readPads ? window.__readPads() : null), bI = document.getElementById("bInit"), bS = document.getElementById("bSet"), bL = document.getElementById("bLead"), opts = [bI, bS, bL]; let sel = 0, held = null;
     const pick = n => { sel = n; opts.forEach((b, i) => b.classList.toggle("main", i === n)); sfx("ui", 0.3); };
     (function poll() {
       if (done) return; requestAnimationFrame(poll);
@@ -317,8 +321,8 @@ addEventListener("unhandledrejection", e => show("promise: " + (e.reason && (e.r
       const cur = p.buttons, sy = Math.abs(p.axes[3]) > Math.abs(p.axes[1]) ? p.axes[3] : p.axes[1], dir = sy < -0.6 ? -1 : sy > 0.6 ? 1 : 0;
       if (held === null) { held = { b: cur, d: dir }; return; }   // first look: take what is held as the baseline
       const edge = i => cur[i] && !held.b[i];
-      if (!window.__settingsOpen) {
-        if (edge(12) || (dir === -1 && held.d !== -1)) pick(0); else if (edge(13) || (dir === 1 && held.d !== 1)) pick(1);
+      if (!window.__settingsOpen && !window.__lbOpen) {
+        if (edge(12) || (dir === -1 && held.d !== -1)) pick(Math.max(0, sel - 1)); else if (edge(13) || (dir === 1 && held.d !== 1)) pick(Math.min(opts.length - 1, sel + 1));
         else if (edge(0)) opts[sel].click();
       }
       held.b = cur; held.d = dir;

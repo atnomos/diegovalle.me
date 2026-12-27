@@ -1,9 +1,10 @@
 // Ranks and achievements: what a run is judged on, what is kept between runs, and the screen after the credits.
 // The look and the wording follow refs/ranks.html; the badge art is medals.js.
 import { RANKS, badge, achievement, zenithWord } from "./medals.js";
+import { guest, setGuestSave, publish } from "./savecode.js";
 
 const KEY = "sunshine-ranks";
-const BLITZ = [20, 15, 12];   // minutes. An average playthrough is 15 to 20.
+const BLITZ = [16, 13, 10];   // minutes. An average playthrough is 15 to 16, so the first tier is an average run and the last is a fast one.
 const ACC = [40, 60, 80];
 const DEEDS = [
   ["blitz", "Blitz", BLITZ.map(m => `Finish under ${m} minutes`)],
@@ -19,9 +20,11 @@ const MISC = [
 ];
 
 function load() {
+  const g = guest(); if (g && g.save.best && g.save.misc) return structuredClone(g.save);   // playing with someone's save code
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.best && s.misc) return s; } catch (e) {}
   return { best: {}, misc: {} };
 }
+publish(load());   // what this device already has is kept under its code too
 const clock = sec => { const n = Math.floor(sec), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = String(n % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`; };
 const need = i => (i ? parseInt(RANKS[i].need.replace("All ", ""), 10) : 0);
 
@@ -40,7 +43,7 @@ function ask(gain, go) {
   el.innerHTML = '<style>#saveask{position:fixed;inset:0;z-index:50;display:grid;place-content:center;gap:20px;padding:24px;background:#000e;text-align:center;pointer-events:auto;cursor:auto;color:#ece7da;font:800 32px/1.15 "Big Shoulders Display",sans-serif}#saveask p{margin:0;max-width:26ch;justify-self:center;text-wrap:balance}#saveask button{font:800 24px/1 "Big Shoulders Display",sans-serif;letter-spacing:.06em;padding:.65em;min-width:260px;border:0;background:none;color:#98958a;cursor:pointer}#saveask button.main{background:#2bff80;color:#03140a}#saveask button:focus-visible{outline:2px solid #ece7da;outline-offset:3px}</style><p>Save the achievements you earned in this run?</p><button class="main" data-a="yes">YES</button><button data-a="no">NO</button>';
   el.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.a === "yes") { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (err) {} }
+    if (b.dataset.a === "yes") { if (guest()) setGuestSave(save); else { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (err) {} publish(save); } }   // a save code only ever lends progress: it is kept in the tab, never on this device
     el.remove(); go();
   });
   document.body.append(el); el.querySelector("button").focus();
@@ -155,20 +158,39 @@ body.results #endui .again{display:none}
 `;
 const FONTS = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800&family=Big+Shoulders+Text:wght@400;600&family=Zilla+Slab:wght@700&family=Alfa+Slab+One&family=Black+Ops+One&family=Cinzel:wght@900&family=Cinzel+Decorative:wght@900&family=Limelight&family=Megrim&family=Wallpoet&display=swap";
 
-function show(save, sec, blitz, skipped, leave) {
+const section = (title, cls, items) => `<section class="${cls}"><h4>${title}</h4>${items ? `<div class="list">${items}</div>` : "<p>None earned.</p>"}</section>`;
+// The rank block (badge, rank in its own typeface, progress) and the achievements, for one save. The results screen and the leaderboard both show this.
+function parts(save, label = "Your score") {
   const have = DEEDS.filter(([key]) => save.best[key]), n = have.reduce((t, [key]) => t + save.best[key].tier, 0);
   let i = 0; while (i + 1 < RANKS.length && need(i + 1) <= n) i++;
   const next = RANKS[i + 1];
-  const section = (title, cls, items) => `<section class="${cls}"><h4>${title}</h4>${items ? `<div class="list">${items}</div>` : "<p>None earned.</p>"}</section>`;
-  const link = document.createElement("link"); link.rel = "stylesheet"; link.href = FONTS;
-  const style = document.createElement("style"); style.textContent = CSS; document.head.append(link, style);
-  const el = document.createElement("div"); el.id = "results";
-  el.innerHTML = `<div class="screen"><div class="who">${badge(i)}<div class="name"><span class="rk r${i}${i >= 3 && i <= 7 ? " metal" : ""}">${i === 8 ? zenithWord() : RANKS[i].name}</span></div>
+  return { i, n,
+    top: `<div class="who">${badge(i)}<div class="name"><span class="rk r${i}${i >= 3 && i <= 7 ? " metal" : ""}">${i === 8 ? zenithWord() : RANKS[i].name}</span></div>
     <div class="ticks">${Array.from({ length: 12 }, (_, t) => `<i class="${t < n ? "on" : ""}"></i>`).join("")}</div>
-    <div class="next"><span>${n} of 12</span><span>${next ? `${need(i + 1) - n} more for ${next.name}` : "Every achievement earned"}</span></div></div>
+    <div class="next"><span>${n} of 12</span><span>${next ? `${need(i + 1) - n} more for ${next.name}` : "Every achievement earned"}</span></div></div>`,
+    sections: `${section("Achievements", "", have.map(([key, name, needs]) => { const b = save.best[key]; return `<div>${achievement(key, b.tier - 1)}<div><b>${name}</b><span>${needs[b.tier - 1]}</span></div><div class="score"><span>${label}</span><strong>${b.score}</strong></div></div>`; }).join(""))}
+    ${section("Miscellaneous", "misc", MISC.filter(([key]) => save.misc[key]).map(([, name, how]) => `<div><div><b>${name}</b><span>${how}</span></div></div>`).join(""))}` };
+}
+export const statsHTML = (save, label) => { const p = parts(save, label); return p.top + p.sections; };
+// The stylesheet and web fonts the results screen is dressed in. Added once, then shared with the leaderboard.
+// The results screen's look, borrowed by another screen: `statsCSS` is the stats layout (badge, progress, achievements) under a scope,
+// `rankCSS` is only the rank typefaces (.rk, .metal, .r0 to .r7).
+const NOT_THE_PAGE = /^#results(\.in)?\{|^#results \*\{|^#results \.screen\{|^body\.results/;
+export const statsCSS = scope => CSS.split("\n").filter(l => !NOT_THE_PAGE.test(l)).join("\n").replaceAll("#results", scope);
+export const rankCSS = scope => CSS.split("\n").filter(l => /^#results \.(rk|metal|r\d)/.test(l)).join("\n").replaceAll("#results", scope);
+export function loadFonts() { if (!document.querySelector(`link[href="${FONTS}"]`)) { const link = document.createElement("link"); link.rel = "stylesheet"; link.href = FONTS; document.head.append(link); } }
+export function injectResultsCSS(id = "results") {
+  if (document.getElementById(id + "-css")) return;
+  if (!document.querySelector(`link[href="${FONTS}"]`)) { const link = document.createElement("link"); link.rel = "stylesheet"; link.href = FONTS; document.head.append(link); }
+  const style = document.createElement("style"); style.id = id + "-css"; style.textContent = id === "results" ? CSS : CSS.replaceAll("#results", "#" + id); document.head.append(style);   // another screen can wear the same look under its own id
+}
+
+function show(save, sec, blitz, skipped, leave) {
+  const p = parts(save); injectResultsCSS();
+  const el = document.createElement("div"); el.id = "results";
+  el.innerHTML = `<div class="screen">${p.top}
     <div class="time">Run time<b class="t${blitz}">${clock(sec)}</b>${skipped ? "Not recorded. Floors were skipped with Shift + < or >." : ""}</div>
-    ${section("Achievements", "", have.map(([key, name, needs]) => { const b = save.best[key]; return `<div>${achievement(key, b.tier - 1)}<div><b>${name}</b><span>${needs[b.tier - 1]}</span></div><div class="score"><span>Your score</span><strong>${b.score}</strong></div></div>`; }).join(""))}
-    ${section("Miscellaneous", "misc", MISC.filter(([key]) => save.misc[key]).map(([, name, how]) => `<div><div><b>${name}</b><span>${how}</span></div></div>`).join(""))}
+    ${p.sections}
     <a class="more" href="refs/ranks.html" target="_blank" rel="noopener">Learn more</a>
     <div class="go"><button class="main" data-a="again">PLAY AGAIN</button><button data-a="menu">MAIN MENU</button></div></div>`;
   el.addEventListener("click", e => {

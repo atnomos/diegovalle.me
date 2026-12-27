@@ -1,6 +1,7 @@
 import { readPads } from "./pad.js";
 // The settings panel. Built the first time it is opened, shared by the home screen and the game. One tab per category.
 import { settings, setSetting, resetSettings, onSettingsChange, DEFAULTS } from "./settings.js";
+import { myCode, guest, useCode, leaveGuest, myName, ensureName, setName, randomName, checkOnline, isOnline } from "./savecode.js";
 
 const CSS = `
 #stg { position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center; background: rgba(2,6,4,.84); font-family: "IBM Plex Mono", ui-monospace, monospace; color: #e9fff1; }
@@ -8,8 +9,9 @@ const CSS = `
 #stg .panel { width: min(640px, 94vw); height: min(640px, 92vh); display: flex; flex-direction: column; background: rgba(2,8,5,.88); border: 1px solid rgba(93,255,154,.35); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 #stg header { padding: clamp(14px, 2.4vw, 22px) clamp(16px, 3vw, 28px) 0; }
 #stg h2 { margin: 0; font: 900 clamp(20px, 3.2vw, 28px) "Orbitron", "Big Shoulders Display", Impact, sans-serif; letter-spacing: .12em; color: #fff; text-shadow: -2px 0 rgba(255,30,70,.8), 2px 0 rgba(30,230,255,.8), 0 0 16px rgba(255,255,255,.35); }
-#stg .tabs { display: flex; flex-wrap: wrap; gap: 0; margin-top: 12px; border-bottom: 1px solid rgba(93,255,154,.2); }
-#stg .tab { font: 400 12px "IBM Plex Mono", monospace; letter-spacing: .2em; color: #8fbfa0; background: none; border: 0; padding: 11px clamp(6px, 1.4vw, 13px); cursor: pointer; transition: color .15s, text-shadow .15s; }
+#stg .tabs { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin-top: 12px; border-bottom: 1px solid rgba(93,255,154,.2); }
+#stg .tab { font: 400 12px "IBM Plex Mono", monospace; letter-spacing: .12em; color: #8fbfa0; background: none; border: 0; padding: 11px clamp(3px, 0.8vw, 7px); white-space: nowrap; cursor: pointer; transition: color .15s, text-shadow .15s; }
+@media (max-width: 560px) { #stg .tabs { flex-wrap: wrap; } }
 #stg .tab::before, #stg footer button::before, #stg .seg button[aria-pressed=true]::before { content: ">"; display: inline-block; width: 1.1em; margin-left: -.2em; opacity: 0; transform: translateX(-6px); transition: opacity .15s, transform .15s; }
 #stg .tab:hover, #stg .tab:focus-visible, #stg footer button:hover, #stg footer button:focus-visible { color: #5dff9a; text-shadow: 0 0 12px rgba(93,255,154,.65); outline: none; }
 #stg .tab:hover::before, #stg .tab:focus-visible::before, #stg footer button:hover::before, #stg footer button:focus-visible::before, #stg .tab[aria-selected=true]::before, #stg footer button.go::before, #stg .seg button[aria-pressed=true]::before { opacity: 1; transform: none; }
@@ -63,6 +65,37 @@ const CSS = `
 #stg footer:has(button:hover, button:focus-visible) button.go:not(:hover):not(:focus-visible)::before { opacity: 0; transform: translateX(-6px); }
 #stg .tab:hover, #stg .tab:focus-visible, #stg .seg button:hover, #stg .seg button:focus-visible, #stg footer button:hover, #stg footer button:focus-visible { color: #5dff9a; text-shadow: 0 0 12px rgba(93,255,154,.65); outline: none; }
 #stg .seg button:hover::before, #stg .seg button:focus-visible::before { content: ">"; opacity: 1; transform: none; }
+#stg .row .acts { display: flex; align-items: center; gap: 8px; justify-self: end; }
+#stg .row .acts button { font: 400 11px "IBM Plex Mono", monospace; letter-spacing: .14em; padding: 8px 8px 8px 4px; color: #8fbfa0; background: none; border: 0; cursor: pointer; transition: color .15s, text-shadow .15s; }
+#stg .row .acts button::before { content: ""; display: inline-block; width: 1.1em; }
+#stg .row .acts button:hover, #stg .row .acts button:focus-visible { color: #5dff9a; text-shadow: 0 0 12px rgba(93,255,154,.65); outline: none; }
+#stg .row .acts button:hover::before, #stg .row .acts button:focus-visible::before { content: ">"; }
+#stg .codemsg.bad, #stg .namemsg.bad { color: #ff9a8a; }
+#stg .row[hidden], #stg .svbox .row[hidden], #stg small[hidden] { display: none; }
+#stg .svbox { margin: 12px 0 6px; padding: 16px; border: 1px solid rgba(93,255,154,.35); background: rgba(5,16,10,.55); }
+#stg .svbox .row { display: block; padding: 0; border: 0; }
+#stg .codefield { display: flex; align-items: stretch; border: 1px solid #2c5a41; background: rgba(2,8,5,.6); transition: border-color .15s, box-shadow .15s; }
+#stg .codefield:focus-within { border-color: #5dff9a; box-shadow: 0 0 0 2px rgba(93,255,154,.2); }
+#stg .codefield.bad { border-color: #ff4d3d; }
+#stg .codefield.bad:focus-within { box-shadow: 0 0 0 2px rgba(255,77,61,.28); }
+#stg .codein2 { flex: 1; min-width: 0; font: 700 16px "IBM Plex Mono", monospace; letter-spacing: .22em; text-transform: uppercase; color: #e9fff1; background: transparent; border: 0; padding: 12px; border-radius: 0; outline: none; }
+#stg .codein2::placeholder { font-weight: 400; font-size: 13px; letter-spacing: .06em; text-transform: none; color: #3d5a4a; }
+#stg .usebtn { font: 400 11px "IBM Plex Mono", monospace; letter-spacing: .16em; color: #8fbfa0; background: none; border: 0; border-left: 1px solid #2c5a41; padding: 0 16px; cursor: pointer; transition: color .15s, background .15s; }
+#stg .usebtn:hover, #stg .usebtn:focus-visible { color: #5dff9a; background: rgba(93,255,154,.08); outline: none; }
+#stg .svbox small { display: block; margin-top: 8px; font-size: 11px; letter-spacing: .06em; color: #8fbfa0; }
+#stg .svbox small.codemsg.bad { color: #ff9a8a; }
+#stg .svbox small b { color: #e9fff1; letter-spacing: .2em; }
+#stg .linkbtn { font: inherit; letter-spacing: .1em; color: #8fbfa0; background: none; border: 0; padding: 0 0 0 12px; text-decoration: underline; cursor: pointer; }
+#stg .linkbtn:hover, #stg .linkbtn:focus-visible { color: #5dff9a; outline: none; }
+#stg .leavebig { display: block; width: 100%; margin-top: 16px; padding: 15px 12px; font: 700 14px "IBM Plex Mono", monospace; letter-spacing: .22em; color: #04120a; background: #5dff9a; border: 0; border-radius: 0; cursor: pointer; transition: background .15s, box-shadow .15s; }
+#stg .leavebig:hover, #stg .leavebig:focus-visible { background: #8bffb8; box-shadow: 0 0 18px rgba(93,255,154,.5); outline: none; }
+#stg .row .acts button.dice { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; color: #5dff9a; background: rgba(2,8,5,.6); border: 1px solid #5dff9a; transition: background .15s, box-shadow .15s; }
+#stg .row .acts button.dice::before, #stg .row .acts button.dice:hover::before, #stg .row .acts button.dice:focus-visible::before { content: none; }
+#stg .row .acts button.dice:hover, #stg .row .acts button.dice:focus-visible { background: rgba(93,255,154,.16); box-shadow: 0 0 12px rgba(93,255,154,.4); text-shadow: none; }
+#stg .namein { width: 20ch; font: 700 15px "IBM Plex Mono", monospace; letter-spacing: .06em; color: #e9fff1; background: rgba(2,8,5,.6); border: 1px solid #5dff9a; padding: 8px 10px; border-radius: 0; transition: border-color .15s, box-shadow .15s; }
+#stg .namein:focus { outline: none; box-shadow: 0 0 0 2px rgba(93,255,154,.25); }
+#stg .namein.bad { border-color: #ff4d3d; }
+#stg .namein.bad:focus { box-shadow: 0 0 0 2px rgba(255,77,61,.28); }
 #stg-tip { position: fixed; z-index: 100001; display: none; pointer-events: none; background: #060a08; border: 1px solid #5dff9a; box-shadow: 5px 5px 0 rgba(0,0,0,.5); padding: 6px 6px 7px; max-width: 94vw; }
 #stg-tip.on { display: block; }
 #stg-tip video { display: block; width: min(380px, 88vw); height: auto; background: #000; }
@@ -76,6 +109,11 @@ const MIXES = { balanced: { music: 1, sfx: 0.85, voice: 0.8 }, music: { music: 1
 const currentMix = () => Object.keys(MIXES).find(m => Object.keys(MIXES[m]).every(k => Math.abs(settings[k] - MIXES[m][k]) < 0.03)) || "";
 // type: range (min, max, step, fmt), toggle, choice (options)
 const CATEGORIES = [
+  ["SAVE CODE", [
+    { type: "savebox" },
+    { type: "name", label: "Username", desc: "Shown on the leaderboard. Change it, or roll a new one." },
+    { type: "note", text: "Your name and rank show on the leaderboard, under RANKINGS in the main menu." }
+  ]],
   ["VISUALS", [
     { k: "quality", type: "choice", label: "Graphics quality", desc: "Auto picks for your device. Lower is smoother on slow machines.", options: [["auto", "AUTO"], ["high", "HIGH"], ["medium", "MEDIUM"], ["low", "LOW"]] },
     { k: "fov", type: "range", label: "Field of view", desc: "A wider view shows more, and can feel faster.", min: 60, max: 100, step: 1, fmt: v => Math.round(v) + "°" },
@@ -142,6 +180,9 @@ function wantTip(e, delay) {
 }
 
 function rowHTML(it) {
+  if (it.type === "name") return `<div class="row"><label for="stg-namein">${it.label}</label><div class="acts"><input class="namein" id="stg-namein" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="stg-namemsg"><button type="button" class="dice" data-act="random" aria-label="Roll a new username" title="Roll a new username"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8.6" cy="8.6" r="1.35" fill="currentColor"/><circle cx="15.4" cy="8.6" r="1.35" fill="currentColor"/><circle cx="12" cy="12" r="1.35" fill="currentColor"/><circle cx="8.6" cy="15.4" r="1.35" fill="currentColor"/><circle cx="15.4" cy="15.4" r="1.35" fill="currentColor"/></svg></button></div><small class="namemsg" id="stg-namemsg" aria-live="polite">${it.desc}</small></div>`;
+  if (it.type === "savebox") return `<div class="svbox"><div class="row svin"><div class="codefield"><input class="codein2" id="stg-codein" type="text" maxlength="9" placeholder="Enter a save code" aria-label="Enter a save code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="stg-codemsg"><button type="button" class="usebtn" data-act="use">USE</button></div><small class="codemsg" id="stg-codemsg" aria-live="polite" hidden></small><small class="mycode">Your save code: <b id="stg-code"></b><button type="button" class="linkbtn" data-act="copy">COPY</button></small></div><div class="row svleave" id="stg-leaverow" hidden><button type="button" class="leavebig" id="stg-leave" data-act="leave">LEAVE GUEST MODE</button></div></div>`;
+  if (it.type === "note") return `<p class="note" id="stg-note" data-base="${it.text}">${it.text}</p>`;
   const id = "stg-" + it.k, d = it.desc ? `<small>${it.desc}</small>` : "";
   if (it.type === "range") return `<div class="row"><label for="${id}">${it.label}</label><div class="vol"><input id="${id}" type="range" min="${it.min}" max="${it.max}" step="${it.step}" data-k="${it.k}"><span class="val" id="${id}-v"></span></div>${d}</div>`;
   if (it.type === "toggle") return `<div class="row"><label for="${id}">${it.label}</label><div class="sw"><input id="${id}" type="checkbox" data-k="${it.k}"><span></span></div>${d}</div>`;
@@ -162,7 +203,37 @@ function spy() {
   else for (let i = 0; i < bd.children.length; i++) if (bd.children[i].offsetTop - 6 <= bd.scrollTop + 40) at = i;
   if (at !== current) { mark(at); const f = document.activeElement; if (f && f.classList && f.classList.contains("tab")) f.blur(); }   // a tab still holding focus would out-shine the one you scrolled to
 }
+const codeMsg = (t, bad) => { const m = document.getElementById("stg-codemsg"); if (!m) return; m.textContent = t; m.hidden = !t; m.classList.toggle("bad", !!bad); const f = document.querySelector("#stg .codefield"); if (f) f.classList.toggle("bad", !!bad); };
+const nameBox = () => document.getElementById("stg-namein");
+const nameMsg = (t, bad) => { const m = document.getElementById("stg-namemsg"); if (!m) return; m.textContent = t; m.classList.toggle("bad", !!bad); const b = nameBox(); if (b) b.classList.toggle("bad", !!bad); };
+let nameSeq = 0, nameTimer = 0, nameTaken = false, refusedName = "";
+function syncCode() {
+  const g = guest(), me = document.getElementById("stg-code"); if (!me) return;
+  me.textContent = myCode(); document.getElementById("stg-leaverow").hidden = !g; codeMsg(g ? "Playing with " + g.code + ", not your own save." : "");
+  ensureName().then(n => { const b = nameBox(); if (b && document.activeElement !== b) b.value = n; });
+}
+// Typing a name: check it a moment after the last key. Taken or not allowed turns the box red and says why.
+// A refused name gets a nudge to rethink it. A second, different try at one gets a made up name instead. While typing, a longer or shorter
+// version of the same word is not a new try; pressing Enter on it is.
+async function tryName(entered) {
+  const b = nameBox(), seq = ++nameSeq, typed = b.value.trim().toLowerCase(), r = await setName(b.value); if (seq !== nameSeq) return;
+  if (r.refused) {
+    const last = refusedName; refusedName = typed;
+    if (last && last !== typed && (entered === true || !(typed.startsWith(last) || last.startsWith(typed)))) {
+      const n = await randomName(); if (seq !== nameSeq) return;
+      b.value = n; refusedName = ""; nameTaken = false; const k = await setName(n); nameMsg(k.ok ? "You are now " + n + "." : k.msg, !k.ok); return;
+    }
+  } else if (r.ok) refusedName = "";
+  nameTaken = !!r.taken; nameMsg(r.ok ? "Saved." : r.msg, !r.ok); 
+}
+// Leaving the box (or the panel) with a name that is taken: you get another one made up. A name that is not allowed just goes back to what you had.
+async function leaveName() {
+  const b = nameBox(); if (!b || (!nameTaken && !b.classList.contains("bad"))) return; clearTimeout(nameTimer); ++nameSeq;
+  if (nameTaken) { const was = b.value.trim(), n = await randomName(); b.value = n; await setName(n); nameTaken = false; nameMsg(was + " was taken, so you are " + n + ".", false); }
+  else { b.value = myName() || (await ensureName()); nameMsg("Kept " + b.value + ".", false); }
+}
 function sync() {
+  syncCode();
   for (const [, items] of CATEGORIES) for (const it of items) {
     const el = document.getElementById("stg-" + it.k);
     if (it.type === "range" && el) { el.value = settings[it.k]; document.getElementById("stg-" + it.k + "-v").textContent = it.fmt(+settings[it.k]); }
@@ -199,7 +270,7 @@ function build() {
   // Controller. D-pad up/down walks the controls (and RESET, CLOSE), left/right changes the one you are on, Cross presses it, the right stick scrolls,
   // L1 and R1 jump between categories, Circle or the three-lines button closes. What is held when the menu opens counts as held, not pressed.
   { let prev = null, gi = -1, t0 = 0, rep = 0, lastT = 0;
-    const bd = root.querySelector(".body"), stops = () => [...bd.querySelectorAll(".row"), root.querySelector("#stg-reset"), root.querySelector("#stg-close")];
+    const bd = root.querySelector(".body"), stops = () => [...bd.querySelectorAll(".row")].filter(r => !r.hidden).concat([root.querySelector("#stg-reset"), root.querySelector("#stg-close")]);
     const mark_ = () => { stops().forEach((e, i) => e.classList.toggle("gpsel", i === gi)); };
     const clear = () => { gi = -1; mark_(); }; root.addEventListener("mousemove", clear); root.addEventListener("pointerdown", clear);
     const go_ = n => { const L = stops(); gi = Math.max(0, Math.min(L.length - 1, n)); mark_(); const e = L[gi]; if (e.closest(".body")) { const r = e.getBoundingClientRect(), b = bd.getBoundingClientRect(); if (r.top < b.top + 8) bd.scrollBy({ top: r.top - b.top - 24, behavior: "smooth" }); else if (r.bottom > b.bottom - 8) bd.scrollBy({ top: r.bottom - b.bottom + 24, behavior: "smooth" }); } };
@@ -223,7 +294,7 @@ function build() {
         else if (gi < 0) go_(0);
         else { const e = stops()[gi]; if (e.closest(".body")) adjust(e, dir.r ? 1 : -1); else { const f = [...root.querySelectorAll("footer button")], k = f.indexOf(e); go_(stops().length - 2 + Math.max(0, Math.min(1, k + (dir.r ? 1 : -1)))); } }
       }
-      if (edge(0) && gi >= 0) { const e = stops()[gi]; if (e.closest(".body")) { const cb = e.querySelector("input[type=checkbox]"); if (cb) cb.click(); } else e.click(); }
+      if (edge(0) && gi >= 0) { const e = stops()[gi]; if (e.closest(".body")) { const cb = e.querySelector("input[type=checkbox]"); if (cb) cb.click(); else { const ab = e.querySelector("button[data-act]:not([hidden])"), ti = e.querySelector("input[type=text]"); if (ti && ti.value.trim() === "") ti.focus(); else if (ab) ab.click(); } } else e.click(); }
       if (edge(1) || edge(9)) closeSettings();
       if (edge(5)) show((current + 1) % CATEGORIES.length); if (edge(4)) show((current + CATEGORIES.length - 1) % CATEGORIES.length);
       const ry = ax[3] || 0; if (Math.abs(ry) > 0.15) bd.scrollBy({ top: ry * Math.abs(ry) * 900 * dt, behavior: "instant" });
@@ -236,6 +307,8 @@ function build() {
   root.addEventListener("focusin", e => { if (e.target.matches && e.target.matches(":focus-visible")) wantTip(e, 900); });
   root.addEventListener("focusout", hideTip);
   root.addEventListener("scroll", hideTip, true);
+  root.addEventListener("input", e => { if (e.target.id === "stg-namein") { clearTimeout(nameTimer); nameTimer = setTimeout(() => tryName(), 280); } });
+  root.addEventListener("focusout", e => { if (e.target.id === "stg-namein") leaveName(); });
   root.addEventListener("input", e => {
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
     const ci = CATEGORIES.findIndex(c => c[1].some(x => x.k === k)); if (ci < 0) return; const it = CATEGORIES[ci][1].find(x => x.k === k);
@@ -243,11 +316,14 @@ function build() {
   });
   root.addEventListener("click", e => {
     const tab = e.target.closest(".tab"); if (tab) { show(+tab.dataset.i); return; }
+    const act = e.target.closest("button[data-act]"); if (act) { doAct(act.dataset.act); return; }
     const mix = e.target.closest("button[data-mix]"); if (mix) { for (const [k, v] of Object.entries(MIXES[mix.dataset.mix])) setSetting(k, v); sync(); return; }
     const seg = e.target.closest(".seg button[data-k]"); if (seg) { setSetting(seg.dataset.k, seg.dataset.v); sync(); }
   });
   root.addEventListener("keydown", e => {
     if (e.key === "Escape") closeSettings();
+    else if (e.key === "Enter" && e.target.id === "stg-codein") doAct("use");
+    else if (e.key === "Enter" && e.target.id === "stg-namein") { clearTimeout(nameTimer); tryName(true); }
     else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target.classList.contains("tab")) { show((current + (e.key === "ArrowRight" ? 1 : CATEGORIES.length - 1)) % CATEGORIES.length); root.querySelectorAll(".tab")[current].focus(); }
     e.stopPropagation();
   }, true);
@@ -258,10 +334,18 @@ function build() {
   document.getElementById("stg-close").addEventListener("click", closeSettings);
   document.getElementById("stg-reset").addEventListener("click", () => { resetSettings(); sync(); });
 }
+async function doAct(a) {
+  if (a === "random") { clearTimeout(nameTimer); ++nameSeq; const n = await randomName(); nameBox().value = n; nameTaken = false; const r = await setName(n); nameMsg(r.ok ? "Saved." : r.msg, !r.ok);  return; }
+  if (a === "copy") { const c = myCode(); try { await navigator.clipboard.writeText(c); codeMsg("Copied " + c + "."); } catch (e) { codeMsg("Your code is " + c + "."); } return; }
+  if (a === "leave") { leaveGuest(); syncCode(); codeMsg("Back to your own save."); return; }
+  if (a === "use") { const inp = document.getElementById("stg-codein"), r = await useCode(inp.value); codeMsg(r.msg, !r.ok); if (r.ok) { inp.value = ""; syncCode(); } }
+}
+// The note under the save code says whether codes work between devices right now.
+const noteText = () => { const n = document.getElementById("stg-note"); if (n) n.textContent = n.dataset.base + (isOnline() ? " Your save code works on any device." : " The online service is not reachable right now, so codes, usernames and the leaderboard only cover this browser."); };
 export function openSettings(onClose) {
-  if (!root) build(); sync(); show(current, false); onCloseCb = onClose || null; root.classList.add("on"); window.__settingsOpen = true;
+  if (!root) build(); sync(); checkOnline().then(() => { noteText(); syncCode(); }); show(current, false); onCloseCb = onClose || null; root.classList.add("on"); window.__settingsOpen = true;
   setTimeout(() => { const b = root.querySelector(".tab[aria-selected=true]"); if (b) b.focus(); }, 0);
 }
-export function closeSettings() { if (!root || !root.classList.contains("on")) return; hideTip(); root.classList.remove("on"); window.__settingsOpen = false; const f = onCloseCb; onCloseCb = null; if (f) f(); }
+export function closeSettings() { if (!root || !root.classList.contains("on")) return; leaveName(); hideTip(); root.classList.remove("on"); window.__settingsOpen = false; const f = onCloseCb; onCloseCb = null; if (f) f(); }
 export const settingsOpen = () => !!window.__settingsOpen;
 export { onSettingsChange, DEFAULTS };
