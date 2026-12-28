@@ -1,7 +1,8 @@
 import { readPads } from "./pad.js";
 // The settings panel. Built the first time it is opened, shared by the home screen and the game. One tab per category.
 import { settings, setSetting, resetSettings, onSettingsChange, DEFAULTS } from "./settings.js";
-import { myCode, guest, useCode, leaveGuest, myName, ensureName, setName, randomName, checkOnline, isOnline } from "./savecode.js";
+import { myCode, guest, useCode, leaveGuest, checkOnline, isOnline } from "./savecode.js";
+import { nameField, DICE, NAME_NOTE } from "./namefield.js";
 
 const CSS = `
 #stg { position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center; background: rgba(2,6,4,.84); font-family: "IBM Plex Mono", ui-monospace, monospace; color: #e9fff1; }
@@ -111,7 +112,7 @@ const currentMix = () => Object.keys(MIXES).find(m => Object.keys(MIXES[m]).ever
 const CATEGORIES = [
   ["SAVE CODE", [
     { type: "savebox" },
-    { type: "name", label: "Username", desc: "Shown on the leaderboard. Change it, or roll a new one." },
+    { type: "name", label: "Username", desc: NAME_NOTE },
     { type: "note", text: "Your name and rank show on the leaderboard, under RANKINGS in the main menu." }
   ]],
   ["VISUALS", [
@@ -180,7 +181,7 @@ function wantTip(e, delay) {
 }
 
 function rowHTML(it) {
-  if (it.type === "name") return `<div class="row"><label for="stg-namein">${it.label}</label><div class="acts"><input class="namein" id="stg-namein" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="stg-namemsg"><button type="button" class="dice" data-act="random" aria-label="Roll a new username" title="Roll a new username"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8.6" cy="8.6" r="1.35" fill="currentColor"/><circle cx="15.4" cy="8.6" r="1.35" fill="currentColor"/><circle cx="12" cy="12" r="1.35" fill="currentColor"/><circle cx="8.6" cy="15.4" r="1.35" fill="currentColor"/><circle cx="15.4" cy="15.4" r="1.35" fill="currentColor"/></svg></button></div><small class="namemsg" id="stg-namemsg" aria-live="polite">${it.desc}</small></div>`;
+  if (it.type === "name") return `<div class="row"><label for="stg-namein">${it.label}</label><div class="acts"><input class="namein" id="stg-namein" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="stg-namemsg"><button type="button" class="dice" data-act="random" aria-label="Roll a new username" title="Roll a new username">${DICE}</button></div><small class="namemsg" id="stg-namemsg" aria-live="polite">${it.desc}</small></div>`;
   if (it.type === "savebox") return `<div class="svbox"><div class="row svin"><div class="codefield"><input class="codein2" id="stg-codein" type="text" maxlength="9" placeholder="Enter a save code" aria-label="Enter a save code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="stg-codemsg"><button type="button" class="usebtn" data-act="use">USE</button></div><small class="codemsg" id="stg-codemsg" aria-live="polite" hidden></small><small class="mycode">Your save code: <b id="stg-code"></b><button type="button" class="linkbtn" data-act="copy">COPY</button></small></div><div class="row svleave" id="stg-leaverow" hidden><button type="button" class="leavebig" id="stg-leave" data-act="leave">LEAVE GUEST MODE</button></div></div>`;
   if (it.type === "note") return `<p class="note" id="stg-note" data-base="${it.text}">${it.text}</p>`;
   const id = "stg-" + it.k, d = it.desc ? `<small>${it.desc}</small>` : "";
@@ -204,33 +205,11 @@ function spy() {
   if (at !== current) { mark(at); const f = document.activeElement; if (f && f.classList && f.classList.contains("tab")) f.blur(); }   // a tab still holding focus would out-shine the one you scrolled to
 }
 const codeMsg = (t, bad) => { const m = document.getElementById("stg-codemsg"); if (!m) return; m.textContent = t; m.hidden = !t; m.classList.toggle("bad", !!bad); const f = document.querySelector("#stg .codefield"); if (f) f.classList.toggle("bad", !!bad); };
-const nameBox = () => document.getElementById("stg-namein");
-const nameMsg = (t, bad) => { const m = document.getElementById("stg-namemsg"); if (!m) return; m.textContent = t; m.classList.toggle("bad", !!bad); const b = nameBox(); if (b) b.classList.toggle("bad", !!bad); };
-let nameSeq = 0, nameTimer = 0, nameTaken = false, refusedName = "";
+const field = nameField(() => document.getElementById("stg-namein"), () => document.getElementById("stg-namemsg"));
 function syncCode() {
   const g = guest(), me = document.getElementById("stg-code"); if (!me) return;
   me.textContent = myCode(); document.getElementById("stg-leaverow").hidden = !g; codeMsg(g ? "Playing with " + g.code + ", not your own save." : "");
-  ensureName().then(n => { const b = nameBox(); if (b && document.activeElement !== b) b.value = n; });
-}
-// Typing a name: check it a moment after the last key. Taken or not allowed turns the box red and says why.
-// A refused name gets a nudge to rethink it. A second, different try at one gets a made up name instead. While typing, a longer or shorter
-// version of the same word is not a new try; pressing Enter on it is.
-async function tryName(entered) {
-  const b = nameBox(), seq = ++nameSeq, typed = b.value.trim().toLowerCase(), r = await setName(b.value); if (seq !== nameSeq) return;
-  if (r.refused) {
-    const last = refusedName; refusedName = typed;
-    if (last && last !== typed && (entered === true || !(typed.startsWith(last) || last.startsWith(typed)))) {
-      const n = await randomName(); if (seq !== nameSeq) return;
-      b.value = n; refusedName = ""; nameTaken = false; const k = await setName(n); nameMsg(k.ok ? "You are now " + n + "." : k.msg, !k.ok); return;
-    }
-  } else if (r.ok) refusedName = "";
-  nameTaken = !!r.taken; nameMsg(r.ok ? "Saved." : r.msg, !r.ok); 
-}
-// Leaving the box (or the panel) with a name that is taken: you get another one made up. A name that is not allowed just goes back to what you had.
-async function leaveName() {
-  const b = nameBox(); if (!b || (!nameTaken && !b.classList.contains("bad"))) return; clearTimeout(nameTimer); ++nameSeq;
-  if (nameTaken) { const was = b.value.trim(), n = await randomName(); b.value = n; await setName(n); nameTaken = false; nameMsg(was + " was taken, so you are " + n + ".", false); }
-  else { b.value = myName() || (await ensureName()); nameMsg("Kept " + b.value + ".", false); }
+  field.show();
 }
 function sync() {
   syncCode();
@@ -307,8 +286,8 @@ function build() {
   root.addEventListener("focusin", e => { if (e.target.matches && e.target.matches(":focus-visible")) wantTip(e, 900); });
   root.addEventListener("focusout", hideTip);
   root.addEventListener("scroll", hideTip, true);
-  root.addEventListener("input", e => { if (e.target.id === "stg-namein") { clearTimeout(nameTimer); nameTimer = setTimeout(() => tryName(), 280); } });
-  root.addEventListener("focusout", e => { if (e.target.id === "stg-namein") leaveName(); });
+  root.addEventListener("input", e => { if (e.target.id === "stg-namein") field.typing(); });
+  root.addEventListener("focusout", e => { if (e.target.id === "stg-namein") field.leave(); });
   root.addEventListener("input", e => {
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
     const ci = CATEGORIES.findIndex(c => c[1].some(x => x.k === k)); if (ci < 0) return; const it = CATEGORIES[ci][1].find(x => x.k === k);
@@ -323,7 +302,7 @@ function build() {
   root.addEventListener("keydown", e => {
     if (e.key === "Escape") closeSettings();
     else if (e.key === "Enter" && e.target.id === "stg-codein") doAct("use");
-    else if (e.key === "Enter" && e.target.id === "stg-namein") { clearTimeout(nameTimer); tryName(true); }
+    else if (e.key === "Enter" && e.target.id === "stg-namein") field.enter();
     else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target.classList.contains("tab")) { show((current + (e.key === "ArrowRight" ? 1 : CATEGORIES.length - 1)) % CATEGORIES.length); root.querySelectorAll(".tab")[current].focus(); }
     e.stopPropagation();
   }, true);
@@ -335,7 +314,7 @@ function build() {
   document.getElementById("stg-reset").addEventListener("click", () => { resetSettings(); sync(); });
 }
 async function doAct(a) {
-  if (a === "random") { clearTimeout(nameTimer); ++nameSeq; const n = await randomName(); nameBox().value = n; nameTaken = false; const r = await setName(n); nameMsg(r.ok ? "Saved." : r.msg, !r.ok);  return; }
+  if (a === "random") { field.roll(); return; }
   if (a === "copy") { const c = myCode(); try { await navigator.clipboard.writeText(c); codeMsg("Copied " + c + "."); } catch (e) { codeMsg("Your code is " + c + "."); } return; }
   if (a === "leave") { leaveGuest(); syncCode(); codeMsg("Back to your own save."); return; }
   if (a === "use") { const inp = document.getElementById("stg-codein"), r = await useCode(inp.value); codeMsg(r.msg, !r.ok); if (r.ok) { inp.value = ""; syncCode(); } }
@@ -346,6 +325,6 @@ export function openSettings(onClose) {
   if (!root) build(); sync(); checkOnline().then(() => { noteText(); syncCode(); }); show(current, false); onCloseCb = onClose || null; root.classList.add("on"); window.__settingsOpen = true;
   setTimeout(() => { const b = root.querySelector(".tab[aria-selected=true]"); if (b) b.focus(); }, 0);
 }
-export function closeSettings() { if (!root || !root.classList.contains("on")) return; leaveName(); hideTip(); root.classList.remove("on"); window.__settingsOpen = false; const f = onCloseCb; onCloseCb = null; if (f) f(); }
+export function closeSettings() { if (!root || !root.classList.contains("on")) return; field.leave(); hideTip(); root.classList.remove("on"); window.__settingsOpen = false; const f = onCloseCb; onCloseCb = null; if (f) f(); }
 export const settingsOpen = () => !!window.__settingsOpen;
 export { onSettingsChange, DEFAULTS };
