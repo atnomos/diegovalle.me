@@ -55,11 +55,7 @@ export async function readBody(req) {
 const ipOf = req => String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "?").split(",")[0].trim();
 
 // One gate for every request: right method, storage present, not too many from one address.
-// The game is also served from Diego's Arcade (GitHub Pages, no functions there), so browsers on that site may call this service.
-const ARCADE = "https://diegovalle.me";
 export async function gate(req, res, method, kind, limit) {
-  res.setHeader("access-control-allow-origin", ARCADE);
-  if (req.method === "OPTIONS") { res.statusCode = 204; res.setHeader("access-control-allow-methods", method); res.setHeader("access-control-allow-headers", "content-type"); res.setHeader("access-control-max-age", "86400"); res.end(); return false; }
   if (req.method !== method) { send(res, 405, { ok: false, msg: "Wrong method." }); return false; }
   if (!configured && process.env.VERCEL) { send(res, 503, { ok: false, msg: "The online service is not set up yet." }); return false; }
   try {

@@ -27,14 +27,12 @@ function token() {
   }
   return t;
 }
-// The copy in Diego's Arcade has no api/ of its own, so it talks to the one on Vercel.
-const API = /(^|\.)diegovalle\.me$/.test(globalThis.location?.hostname || "") ? "https://sunshine-protocol.vercel.app/api/" : "/api/";
 let downUntil = 0, online = false;
 // null means the service cannot be reached; otherwise whatever it answered, with its status.
 async function call(path, body) {
   if (Date.now() < downUntil) return null;
   try {
-    const r = await fetch(API + path, body ? { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+    const r = await fetch("/api/" + path, body ? { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
     if (!(r.headers.get("content-type") || "").includes("json") || r.status === 503) throw new Error("no service");
     const j = await r.json(); online = true; return { status: r.status, ...j };
   } catch (e) { online = false; downUntil = Date.now() + 20000; return null; }
