@@ -135,13 +135,15 @@ const CSS = `
 #results .time{margin:30px 0;padding:18px 0;border-block:1px solid #262b3a;color:#98958a}
 #results .time b{display:block;font:800 62px/1 "Big Shoulders Display",sans-serif;font-variant-numeric:tabular-nums}
 #results .t0{color:#ff4d4d} #results .t1{color:#d98b4a} #results .t2{color:#cfd8e6} #results .t3{color:#ffc933}
-#results .you{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:0 8px;padding-bottom:30px;margin-bottom:28px;border-bottom:1px solid #262b3a;text-align:left}
+#results .you{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:0 8px;padding-bottom:30px;margin-bottom:28px;border-bottom:1px solid #262b3a;text-align:left}
 #results .you label{font:800 28px/1.15 "Big Shoulders Display",sans-serif}
 #results .you input{width:19ch;min-width:0;height:48px;padding:0 12px;font:600 21px/1 "Big Shoulders Text",sans-serif;letter-spacing:.03em;color:#ece7da;background:#03140a;border:1px solid #2bff80;border-radius:0}
 #results .you input.bad{border-color:#ff4d4d}
 #results .you input:focus-visible{outline:2px solid #ece7da;outline-offset:3px}
 #results .you button{display:grid;place-items:center;width:48px;height:48px;color:#2bff80;background:#03140a;border:1px solid #2bff80;cursor:pointer}
-#results .you button:hover{background:#0a3a1f}
+#results .you .dice:hover{background:#0a3a1f}
+#results .you .namesave{display:flex;align-items:center;justify-content:center;gap:7px;width:104px;font:800 21px/1 "Big Shoulders Display",sans-serif;letter-spacing:.06em;color:#03140a;background:#2bff80}
+#results .you .namesave.saved{color:#2bff80;background:none;border-color:transparent;cursor:default}
 #results .you p{grid-column:1/-1;margin-top:8px;color:#98958a;font-size:17px;line-height:1.25;text-wrap:pretty}
 #results .you p.bad{color:#ff7a70}
 #results h4{font:800 32px/1 "Big Shoulders Display",sans-serif;margin-bottom:20px}
@@ -163,7 +165,7 @@ const CSS = `
 #results .go button{font:800 24px/1 "Big Shoulders Display",sans-serif;letter-spacing:.06em;padding:.65em;border:0;background:none;color:#98958a;cursor:pointer}
 #results .go button.main{background:#2bff80;color:#03140a}
 #results a:focus-visible,#results button:focus-visible{outline:2px solid #ece7da;outline-offset:3px}
-@media (max-width:560px){#results .screen{padding:28px 18px 32px} #results .list>div{grid-template-columns:60px 1fr;gap:4px 14px} #results .list svg{width:60px} #results .score{grid-column:2;text-align:left} #results .you{grid-template-columns:1fr auto} #results .you label{grid-column:1/-1;margin-bottom:8px} #results .you input{width:100%}}
+@media (max-width:560px){#results .screen{padding:28px 18px 32px} #results .list>div{grid-template-columns:60px 1fr;gap:4px 14px} #results .list svg{width:60px} #results .score{grid-column:2;text-align:left} #results .you{grid-template-columns:auto 1fr auto} #results .you label{grid-column:1/-1;margin-bottom:8px} #results .you input{width:100%}}
 body.results #endui .again{display:none}
 `;
 const FONTS = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800&family=Big+Shoulders+Text:wght@400;600&family=Zilla+Slab:wght@700&family=Alfa+Slab+One&family=Black+Ops+One&family=Cinzel:wght@900&family=Cinzel+Decorative:wght@900&family=Limelight&family=Megrim&family=Wallpoet&display=swap";
@@ -202,17 +204,17 @@ function show(save, sec, blitz, skipped, leave) {
   const named = !guest() && (p.n || Object.keys(save.misc).length);
   el.innerHTML = `<div class="screen">${p.top}
     <div class="time">Run time<b class="t${blitz}">${clock(sec)}</b>${skipped ? "Not recorded. Floors were skipped with Shift + < or >." : ""}</div>
-    ${named ? `<div class="you"><label for="res-name">Username</label><input id="res-name" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="res-namemsg"><button type="button" aria-label="Roll a new username" title="Roll a new username">${DICE}</button><p id="res-namemsg" aria-live="polite">${NAME_NOTE}</p></div>` : ""}
+    ${named ? `<div class="you"><label for="res-name">Username</label><button type="button" class="dice" aria-label="Roll a new username" title="Roll a new username">${DICE}</button><input id="res-name" type="text" maxlength="16" autocomplete="off" data-1p-ignore data-lpignore="true" autocapitalize="off" spellcheck="false" aria-describedby="res-namemsg"><button type="button" class="namesave"></button><p id="res-namemsg" aria-live="polite">${NAME_NOTE}</p></div>` : ""}
     ${p.sections}
     <a class="more" href="refs/ranks.html" target="_blank" rel="noopener">Learn more</a>
     <div class="go"><button class="main" data-a="again">PLAY AGAIN</button><button data-a="menu">MAIN MENU</button></div></div>`;
-  const field = named && nameField(() => el.querySelector("#res-name"), () => el.querySelector("#res-namemsg"));
+  const field = named && nameField(() => el.querySelector("#res-name"), () => el.querySelector("#res-namemsg"), () => el.querySelector(".namesave"));
   if (field) {
     const you = el.querySelector(".you"), box = you.querySelector("input"); field.show();
-    box.addEventListener("input", () => field.typing()); box.addEventListener("blur", () => field.leave());
-    box.addEventListener("keydown", e => { if (e.key === "Enter") field.enter(); });
+    box.addEventListener("input", () => field.typing()); box.addEventListener("blur", () => field.save());
+    box.addEventListener("keydown", e => { if (e.key === "Enter") field.save(); });
     for (const t of ["keydown", "keyup"]) you.addEventListener(t, e => e.stopPropagation());   // typing a name must not reach the game's keys
-    you.querySelector("button").addEventListener("click", () => field.roll());
+    you.querySelector(".dice").addEventListener("click", () => field.roll()); you.querySelector(".namesave").addEventListener("click", () => field.save());
   }
   el.addEventListener("click", async e => {
     const b = e.target.closest("button[data-a]"); if (!b) return;

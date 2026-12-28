@@ -93,7 +93,13 @@ const CSS = `
 #stg .row .acts button.dice { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; color: #5dff9a; background: rgba(2,8,5,.6); border: 1px solid #5dff9a; transition: background .15s, box-shadow .15s; }
 #stg .row .acts button.dice::before, #stg .row .acts button.dice:hover::before, #stg .row .acts button.dice:focus-visible::before { content: none; }
 #stg .row .acts button.dice:hover, #stg .row .acts button.dice:focus-visible { background: rgba(93,255,154,.16); box-shadow: 0 0 12px rgba(93,255,154,.4); text-shadow: none; }
-#stg .namein { width: 20ch; font: 700 15px "IBM Plex Mono", monospace; letter-spacing: .06em; color: #e9fff1; background: rgba(2,8,5,.6); border: 1px solid #5dff9a; padding: 8px 10px; border-radius: 0; transition: border-color .15s, box-shadow .15s; }
+#stg .row .acts button.namesave { display: flex; align-items: center; justify-content: center; gap: 6px; width: 92px; height: 40px; padding: 0; font-weight: 700; font-size: 13px; color: #04120a; background: #5dff9a; border: 1px solid #5dff9a; }
+#stg .row .acts button.namesave::before, #stg .row .acts button.namesave:hover::before, #stg .row .acts button.namesave:focus-visible::before { content: none; }
+#stg .row .acts button.namesave:hover, #stg .row .acts button.namesave:focus-visible { color: #04120a; background: #8bffb8; text-shadow: none; box-shadow: 0 0 12px rgba(93,255,154,.4); }
+#stg .row .acts button.namesave.saved, #stg .row .acts button.namesave.saved:hover { color: #5dff9a; background: none; border-color: transparent; box-shadow: none; cursor: default; }
+@media (max-width: 560px) { #stg .row:has(.namein) { grid-template-columns: 1fr; } #stg .row:has(.namein) .acts { justify-self: stretch; } #stg .row:has(.namein) .namein { flex: 1; } }
+#stg .row small.namemsg { grid-column: 1 / -1; }
+#stg .namein { min-width: 0; height: 40px; width: 20ch; font: 700 15px "IBM Plex Mono", monospace; letter-spacing: .06em; color: #e9fff1; background: rgba(2,8,5,.6); border: 1px solid #5dff9a; padding: 8px 10px; border-radius: 0; transition: border-color .15s, box-shadow .15s; }
 #stg .namein:focus { outline: none; box-shadow: 0 0 0 2px rgba(93,255,154,.25); }
 #stg .namein.bad { border-color: #ff4d3d; }
 #stg .namein.bad:focus { box-shadow: 0 0 0 2px rgba(255,77,61,.28); }
@@ -181,7 +187,7 @@ function wantTip(e, delay) {
 }
 
 function rowHTML(it) {
-  if (it.type === "name") return `<div class="row"><label for="stg-namein">${it.label}</label><div class="acts"><input class="namein" id="stg-namein" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="stg-namemsg"><button type="button" class="dice" data-act="random" aria-label="Roll a new username" title="Roll a new username">${DICE}</button></div><small class="namemsg" id="stg-namemsg" aria-live="polite">${it.desc}</small></div>`;
+  if (it.type === "name") return `<div class="row"><label for="stg-namein">${it.label}</label><div class="acts"><button type="button" class="dice" data-act="random" aria-label="Roll a new username" title="Roll a new username">${DICE}</button><input class="namein" id="stg-namein" type="text" maxlength="16" autocomplete="off" data-1p-ignore data-lpignore="true" autocapitalize="off" spellcheck="false" aria-describedby="stg-namemsg"><button type="button" class="namesave" data-act="savename"></button></div><small class="namemsg" id="stg-namemsg" aria-live="polite">${it.desc}</small></div>`;
   if (it.type === "savebox") return `<div class="svbox"><div class="row svin"><div class="codefield"><input class="codein2" id="stg-codein" type="text" maxlength="9" placeholder="Enter a save code" aria-label="Enter a save code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="stg-codemsg"><button type="button" class="usebtn" data-act="use">USE</button></div><small class="codemsg" id="stg-codemsg" aria-live="polite" hidden></small><small class="mycode">Your save code: <b id="stg-code"></b><button type="button" class="linkbtn" data-act="copy">COPY</button></small></div><div class="row svleave" id="stg-leaverow" hidden><button type="button" class="leavebig" id="stg-leave" data-act="leave">LEAVE GUEST MODE</button></div></div>`;
   if (it.type === "note") return `<p class="note" id="stg-note" data-base="${it.text}">${it.text}</p>`;
   const id = "stg-" + it.k, d = it.desc ? `<small>${it.desc}</small>` : "";
@@ -205,7 +211,7 @@ function spy() {
   if (at !== current) { mark(at); const f = document.activeElement; if (f && f.classList && f.classList.contains("tab")) f.blur(); }   // a tab still holding focus would out-shine the one you scrolled to
 }
 const codeMsg = (t, bad) => { const m = document.getElementById("stg-codemsg"); if (!m) return; m.textContent = t; m.hidden = !t; m.classList.toggle("bad", !!bad); const f = document.querySelector("#stg .codefield"); if (f) f.classList.toggle("bad", !!bad); };
-const field = nameField(() => document.getElementById("stg-namein"), () => document.getElementById("stg-namemsg"));
+const field = nameField(() => document.getElementById("stg-namein"), () => document.getElementById("stg-namemsg"), () => root.querySelector(".namesave"));
 function syncCode() {
   const g = guest(), me = document.getElementById("stg-code"); if (!me) return;
   me.textContent = myCode(); document.getElementById("stg-leaverow").hidden = !g; codeMsg(g ? "Playing with " + g.code + ", not your own save." : "");
@@ -287,7 +293,7 @@ function build() {
   root.addEventListener("focusout", hideTip);
   root.addEventListener("scroll", hideTip, true);
   root.addEventListener("input", e => { if (e.target.id === "stg-namein") field.typing(); });
-  root.addEventListener("focusout", e => { if (e.target.id === "stg-namein") field.leave(); });
+  root.addEventListener("focusout", e => { if (e.target.id === "stg-namein") field.save(); });
   root.addEventListener("input", e => {
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
     const ci = CATEGORIES.findIndex(c => c[1].some(x => x.k === k)); if (ci < 0) return; const it = CATEGORIES[ci][1].find(x => x.k === k);
@@ -302,7 +308,7 @@ function build() {
   root.addEventListener("keydown", e => {
     if (e.key === "Escape") closeSettings();
     else if (e.key === "Enter" && e.target.id === "stg-codein") doAct("use");
-    else if (e.key === "Enter" && e.target.id === "stg-namein") field.enter();
+    else if (e.key === "Enter" && e.target.id === "stg-namein") field.save();
     else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target.classList.contains("tab")) { show((current + (e.key === "ArrowRight" ? 1 : CATEGORIES.length - 1)) % CATEGORIES.length); root.querySelectorAll(".tab")[current].focus(); }
     e.stopPropagation();
   }, true);
@@ -314,6 +320,7 @@ function build() {
   document.getElementById("stg-reset").addEventListener("click", () => { resetSettings(); sync(); });
 }
 async function doAct(a) {
+  if (a === "savename") { field.save(); return; }
   if (a === "random") { field.roll(); return; }
   if (a === "copy") { const c = myCode(); try { await navigator.clipboard.writeText(c); codeMsg("Copied " + c + "."); } catch (e) { codeMsg("Your code is " + c + "."); } return; }
   if (a === "leave") { leaveGuest(); syncCode(); codeMsg("Back to your own save."); return; }
@@ -325,6 +332,6 @@ export function openSettings(onClose) {
   if (!root) build(); sync(); checkOnline().then(() => { noteText(); syncCode(); }); show(current, false); onCloseCb = onClose || null; root.classList.add("on"); window.__settingsOpen = true;
   setTimeout(() => { const b = root.querySelector(".tab[aria-selected=true]"); if (b) b.focus(); }, 0);
 }
-export function closeSettings() { if (!root || !root.classList.contains("on")) return; field.leave(); hideTip(); root.classList.remove("on"); window.__settingsOpen = false; const f = onCloseCb; onCloseCb = null; if (f) f(); }
+export function closeSettings() { if (!root || !root.classList.contains("on")) return; field.done(); hideTip(); root.classList.remove("on"); window.__settingsOpen = false; const f = onCloseCb; onCloseCb = null; if (f) f(); }
 export const settingsOpen = () => !!window.__settingsOpen;
 export { onSettingsChange, DEFAULTS };
